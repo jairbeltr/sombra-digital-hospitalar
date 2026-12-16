@@ -1,0 +1,100 @@
+version: "3.8"
+
+services:
+  mqtt_broker:
+    image: eclipse-mosquitto:2.0.18
+    container_name: mqtt_broker
+    ports:
+      - "1883:1883"
+    networks:
+      - iot-network
+
+  sensor_emulado:
+    image: python:3.11-slim
+    container_name: sensor_emulado
+    profiles: ["on-demand"]
+    depends_on:
+      - mqtt_broker
+    networks:
+      - iot-network
+
+  jetson_edge:
+    image: python:3.11-slim
+    container_name: jetson_edge
+    depends_on:
+      - mqtt_broker
+    networks:
+      - iot-network
+
+  modbus_bridge:
+    image: python:3.11-slim
+    container_name: modbus_bridge
+    ports:
+      - "502:502"
+    depends_on:
+      - mqtt_broker
+    networks:
+      - iot-network
+
+  fiware-mongo:
+    image: mongo:5.0
+    container_name: fiware-mongo
+    networks:
+      - iot-network
+
+  fiware-orion:
+    image: fiware/orion:3.10.1
+    container_name: fiware-orion
+    depends_on:
+      - fiware-mongo
+    ports:
+      - "1026:1026"
+    command: -dbhost fiware-mongo -logLevel DEBUG
+    networks:
+      - iot-network
+
+  fiware-iot-agent:
+    image: fiware/iotagent-json:2.2.0
+    container_name: fiware-iot-agent
+    depends_on:
+      - fiware-mongo
+      - fiware-orion
+      - mqtt_broker
+    ports:
+      - "4041:4041"
+    networks:
+      - iot-network
+
+  timescaledb:
+    image: timescale/timescaledb:2.11.2-pg14
+    container_name: timescaledb
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    networks:
+      - iot-network
+
+  fiware-cygnus:
+    image: fiware/cygnus-ngsi:2.19.0
+    container_name: fiware-cygnus
+    depends_on:
+      - fiware-orion
+      - timescaledb
+    ports:
+      - "5080:5080"
+    networks:
+      - iot-network
+
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - iot-network
+
+networks:
+  iot-network:
+    driver: bridge
