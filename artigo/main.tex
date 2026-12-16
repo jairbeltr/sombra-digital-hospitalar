@@ -1,0 +1,332 @@
+% =============================================================================
+%  main.tex — ARTIGO DO PROJETO FINAL da PEL 220 (Internet das Coisas e
+%  Gêmeos Digitais), escrito sobre o modelo de artigo científico INOVA FEI
+%  (tcc.cls, do mesmo autor). A formatação inteira está em tcc.cls: NÃO edite
+%  tcc.cls; escreva só o conteúdo, aqui.
+%
+%  Como usar
+%   - Overleaf: Novo projeto > Carregar projeto > este .zip. Compilador
+%     pdfLaTeX (o padrão); a bibliografia usa Biber, que o Overleaf chama
+%     sozinho. Na máquina: latexmk -pdf main
+%   - Tudo o que aparece em VERMELHO no PDF é orientação (\preencher{...}):
+%     substitua. Antes de entregar, não pode restar texto vermelho.
+%   - Tamanho: de 6 a 8 páginas, sem contar as referências. Os comentários
+%     de cada seção trazem o orçamento de páginas e o critério da rubrica
+%     (aula11-projeto/rubrica.md) que a seção sustenta.
+%   - Entrega: artigo.pdf e estes fontes na pasta artigo/ do repositório,
+%     na tag entrega-final.
+% =============================================================================
+\documentclass{tcc}
+
+% Pacote matemático: fornece \text{...} usado nas equações do artigo.
+\usepackage{amsmath}
+
+% Cabeçalho: a classe escreve "Trabalho de Conclusão de Curso" à esquerda;
+% na PEL 220 o artigo é da disciplina. A troca é feita aqui, não em tcc.cls.
+\lhead{PEL 220 -- Internet das Coisas e Gêmeos Digitais}
+\renewcommand{\inovasemestre}{Projeto final -- 2026}
+\ExecuteBibliographyOptions{sorting=none}
+\addbibresource{referencias.bib}
+
+% Orientação do modelo: aparece em vermelho no PDF. Apague cada uso ao escrever.
+\newcommand{\preencher}[1]{\textcolor{red}{[#1]}}
+
+\begin{document}
+% --------------------------- CAPA DO ARTIGO ---------------------------------
+\inovacapa{
+\inovatitle{Arquitetura de Sombra Digital Preditiva para Cosimulação e Inferência em Tempo Real de Fluxos Hospitalares sobre FIWARE}
+
+\autores{Wilmer Jair Beltrán Zambrano}
+
+\filiacao{Programa de Pós-Graduação em Engenharia Elétrica -- Centro Universitário FEI}
+
+\email{wbeltran@fei.edu.br}
+
+\orientador{Professor: Prof. Dr. Rafael Gomes Alves}
+
+\filiacao{PEL 220 -- Internet das Coisas e Gêmeos Digitais, Centro Universitário FEI}
+
+\email{ralves@fei.edu.br}
+
+% Resumo: um parágrafo de até 10 linhas (cerca de 150 palavras), sem
+% citações, em cinco movimentos: contexto e problema; objetivo; abordagem;
+% RESULTADO PRINCIPAL COM NÚMERO; conclusão. Escreva por último.
+\resumo{A gestão de fluxos em unidades de urgência enfrenta elevada variabilidade e superlotação, exigindo monitoramento e predição em tempo real além de simulações \emph{offline}. Este trabalho objetiva integrar um simulador a eventos discretos (FlexSim Healthcare) a uma plataforma aberta de contexto IoT (FIWARE) e a um modelo de aprendizado de máquina para cosimulação híbrida e inferência preditiva do tempo de permanência hospitalar. Propõe-se uma arquitetura desacoplada de Sombra Digital (\emph{Digital Shadow}) de apoio à decisão, alinhada às normas ISO/IEC~30141 e 30173, composta por nove serviços conteinerizados persistentes (Orion, IoT Agent, Cygnus/TimescaleDB) acoplados via NGSI-v2, MQTT e Modbus TCP ao simulador e a uma auditoria física em display LCD. Sobre $606$ pacientes, a Regressão Ridge alcançou $\mathrm{MAE} = 13{,}38\text{ min}$ e $R^2 = 0{,}957$, superando a linha de base estatística por rota ($16{,}61\text{ min}$, redução de $19{,}4\%$), com latência mediana de $26{,}0\text{ ms}$ e p95 de $710{,}0\text{ ms}$ em regime estacionário (abaixo de $2{,}0\text{ s}$) e consumo de $629{,}8\text{ MiB}$ de RAM. Os resultados demonstram viabilidade de monitoramento e predição contínua com apoio à decisão humana, situando a solução em TRL~4.}
+
+\keyword{Sombra Digital, Internet das Coisas, FIWARE, Simulação a Eventos Discretos, Cosimulação Híbrida, Aprendizado de Máquina}
+}
+
+\section{Introdução}
+\label{sec:introducao}
+
+A gestão de fluxos assistenciais em unidades hospitalares apresenta elevada variabilidade operacional, na qual o tempo médio de permanência dos pacientes varia de 2,2~horas em atendimentos de baixa complexidade até 6,3~horas em casos de alta complexidade, com esperas médias superiores a 1~hora apenas para o primeiro contato médico~\cite{schull2007}. Nesse contexto, a adoção de paradigmas ciberfísicos como os Gêmeos Digitais (\emph{Digital Twins}) surge como alternativa para sincronizar o comportamento operacional físico com modelos virtuais de apoio à decisão~\cite{kritzinger2018,iso30173}.
+
+Gestores hospitalares e equipes de coordenação operacional enfrentam episódios recorrentes de superlotação --- que podem atingir entre 12\% e 73\% do tempo de operação (média de 35\%) em unidades de urgência~\cite{weiss2004}. Como a aferição da congestão exige acompanhar simultaneamente o volume instantâneo de pacientes, os tempos de espera e o estado das etapas de registro, triagem e exames auxiliares~\cite{weiss2004}, o monitoramento reativo baseado apenas em indicadores históricos estáticos ou painéis convencionais mostra-se insuficiente para apoiar decisões operacionais oportunas.
+
+Embora modelos de Simulação a Eventos Discretos (DES) sejam amplamente empregados para analisar gargalos e dimensionar equipes em unidades de saúde, essas abordagens operam tradicionalmente de forma \emph{offline} para planejamento estático de capacidade~\cite{coelli2007}. Por outro lado, estudos recentes sobre Gêmeos Digitais hospitalares apontam desafios abertos de sincronização em tempo real e interoperabilidade~\cite{xames2025}, evidenciando a necessidade de acoplar motores de simulação dinâmica, plataformas abertas de contexto IoT e inferência preditiva contínua conforme a norma ISO/IEC~30173~\cite{iso30173}.
+
+Diante dessa lacuna, este trabalho responde à seguinte questão de pesquisa: como integrar um motor de simulação a eventos discretos a uma plataforma de gerenciamento de contexto IoT e a um modelo de aprendizado de máquina para realizar cosimulação híbrida e inferência em tempo real do tempo de permanência hospitalar?
+
+As contribuições deste trabalho são:
+\begin{itemize}
+  \item uma arquitetura desacoplada de Gêmeo Digital Preditivo hospitalar de apoio à decisão (\emph{Digital Shadow} segundo Kritzinger et al.~\cite{kritzinger2018}), com retroalimentação informacional e auditoria física em display LCD 16$\times$2 (10 serviços conteinerizados acoplados ao ambiente \emph{host}), alinhada às normas ISO/IEC~30141 e ISO/IEC~30173, que integra o FlexSim Healthcare ao ecossistema FIWARE (Orion Context Broker, IoT Agent e Cygnus/TimescaleDB) via NGSI-v2 e Modbus TCP (Seção~\ref{sec:arquitetura});
+  \item um pipeline de inferência em tempo real baseado em Regressão Ridge que lê incrementalmente o \emph{EventLog} SQLite do FlexSim no ingresso às quatro rotas clínicas pós-avaliação, extrai 12 variáveis operacionais (tempos acumulados e métricas desagregadas de congestão WIP por etapa) e retroalimenta a entidade \texttt{Paciente001} no Orion via HTTP (Seção~\ref{sec:gemeo});
+  \item uma avaliação experimental comparativa com linhas de base estatística ($\bar{T}_{\text{rota}}$) e de comunicação (requisições \texttt{POST} diretas ao Orion), quantificando o ganho preditivo do modelo ($R^2 = 0{,}957$; $\mathrm{MAE} = 13{,}38$~min) frente a modelos baseados em árvores de decisão e avaliando a latência de sincronização ponta a ponta (mediana de $26{,}0$~ms e p95 de $710{,}0$~ms em regime estacionário) e a pegada computacional da solução (Seção~\ref{sec:avaliacao}).
+\end{itemize}
+
+O restante deste artigo está organizado da seguinte forma: a Seção~\ref{sec:fundamentacao} define gêmeo digital segundo a norma ISO/IEC~30173 e compara cinco trabalhos correlatos em saúde e cosimulação; a Seção~\ref{sec:arquitetura} detalha os requisitos, a arquitetura de integração e os fluxos sincronizados; a Seção~\ref{sec:implementacao} apresenta a implementação dos serviços conteinerizados e o modelo de dados NGSI-v2; a Seção~\ref{sec:gemeo} descreve o modelo de simulação a eventos discretos, o pipeline de inferência preditiva e a classificação taxonômica da solução como Sombra Digital; a Seção~\ref{sec:avaliacao} apresenta o protocolo experimental, as linhas de base, os resultados quantitativos e as ameaças à validade; a Seção~\ref{sec:seguranca} aborda a análise de ameaças e mecanismos de confiabilidade; e, por fim, a Seção~\ref{sec:conclusao} sintetiza as conclusões, limitações e trabalhos futuros.
+
+\section{Fundamentação e trabalhos relacionados}
+\label{sec:fundamentacao}
+
+\subsection{Conceitos}
+
+\textbf{Arquitetura de Referência IoT (ISO/IEC 30141):} define o sistema IoT por meio de domínios funcionais (entidade física, sensoriamento e controle, acesso e intercâmbio de recursos, aplicação e serviço, operação e gestão, e domínio do usuário), separando a captura física da camada de serviço~\cite{iso30141}. Contudo, a norma não especifica protocolos concretos nem esquemas de persistência temporal para interoperabilidade hospitalar. Neste trabalho, essa divisão em domínios estrutura a arquitetura em camadas detalhada na Seção~\ref{sec:arquitetura}.
+
+\textbf{Gêmeo Digital (ISO/IEC 30173 e Kritzinger et al.):} a norma ISO/IEC 30173 define o gêmeo digital como uma representação virtual sincronizada de uma entidade física alvo, atualizada continuamente a partir de dados operacionais~\cite{iso30173}. Kritzinger et al.~\cite{kritzinger2018} classificam essa integração em três níveis: \emph{Digital Model} (sem fluxo automático), \emph{Digital Shadow} (fluxo automático unidirecional físico-virtual) e \emph{Digital Twin} (fluxo bidirecional em malha fechada). Entretanto, essa taxonomia não estabelece como acoplar motores de simulação discreta e modelos preditivos contínuos em ambientes clínicos sem interferir no atendimento. Neste trabalho, o sistema evolui de um protótipo inicial determinístico~\cite{beltran2025} para um Gêmeo Digital Preditivo de apoio à decisão (classificado como \emph{Digital Shadow} segundo Kritzinger et al.~\cite{kritzinger2018}), com retroalimentação informacional contínua e auditoria física local, detalhado na Seção~\ref{sec:gemeo}.
+
+\textbf{Interoperabilidade Baseada em Contexto (FIWARE / NGSI):} o ecossistema FIWARE padroniza o gerenciamento de contexto em tempo real por meio do Orion Context Broker e da interface NGSI, desacoplando a ingestão de dispositivos IoT da persistência histórica e da visualização~\cite{coppolino2026,ragusa2025}. Embora resolva a harmonização de entidades e séries temporais, o \emph{middleware} por si só não realiza simulação estocástica de filas nem inferência preditiva individualizada. Neste trabalho, o Orion Context Broker (NGSI-v2), integrado ao IoT Agent JSON e ao conector Cygnus/TimescaleDB, atua como barramento de contexto para a cosimulação híbrida e a inferência preditiva apresentadas na Seção~\ref{sec:gemeo}.
+
+\subsection{Trabalhos relacionados}
+
+A literatura recente sobre gêmeos digitais e simulação aplicada à gestão operacional divide-se em três abordagens principais. Na primeira, focada em simulação estocástica e aprendizado de máquina (\emph{offline}), Kim~\cite{kim2024} combina simulação híbrida (DES e agentes) com redes neurais para selecionar regras de despacho médico em blocos históricos, enquanto Vallée~\cite{vallee2026} e Balthasar et al.~\cite{balthasar2026} utilizam regressão e redes LSTM acopladas a réplicas de Monte Carlo para quantificar a congestão em pronto-socorros. Embora capturem a variabilidade clínica, essas propostas operam sobre registros históricos estáticos, sem ingestão de sensores em tempo real.
+
+Na segunda abordagem, voltada à simulação em tempo real acoplada a sistemas hospitalares (HIS), Karakra et al.~\cite{karakra2022} propõem um gêmeo em FlexSim alimentado por fluxos emulados, e Harper et al.~\cite{harper2027} sincronizam modelos AnyLogic com fluxos vivos do sistema nacional britânico via injeção periódica de entidades para avaliar cenários \emph{what-if}. Contudo, esses estudos dependem de integrações proprietárias, possuem latência limitada às atualizações administrativas do HIS e carecem de rastreamento físico intrahospitalar (RTLS).
+
+Na terceira abordagem, centrada em arquiteturas ciberfísicas interoperáveis baseadas em FIWARE, Ragusa et al.~\cite{ragusa2025} empregam o Orion Context Broker e processamento Edge-Cloud para monitoramento clínico remoto seguro, e Coppolino et al.~\cite{coppolino2026} formalizam o padrão \emph{Simulation as a Service} sobre Orion-LD para avaliação contrafactual em infraestruturas críticas. Por sua vez, Beltrán Zambrano~\cite{beltran2025} validou um sistema ciberfísico com rastreamento UWB/BLE, LightGBM e FlexSim em urgências, mas restrito a uma execução determinística sem plataforma aberta de contexto nem séries temporais padronizadas. A Tabela~\ref{tab:relacionados} sintetiza essa comparação.
+
+\begin{table*}[t]
+\caption{Comparação com os trabalhos relacionados. Critérios definidos a partir do problema da Seção~\ref{sec:introducao}.}
+\label{tab:relacionados}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{|p{0.17\textwidth}|p{0.20\textwidth}|p{0.22\textwidth}|p{0.13\textwidth}|p{0.17\textwidth}|}
+\hline
+\textbf{Trabalho} & \textbf{Protocolo} & \textbf{Plataforma} & \textbf{Gêmeo digital?} & \textbf{Avaliação quantitativa?} \\ \hline
+Kim~\cite{kim2024}; Vallée~\cite{vallee2026} & Lote / CSV (offline) & Simulador DES + ML & Parcial (Shadow) & Sim (simulação Monte Carlo) \\ \hline
+Harper et al.~\cite{harper2027} & API / SQL (HIS 5--30 min) & AnyLogic + Java DAS & Sim (RtS) & Sim (4 cenários \emph{what-if}) \\ \hline
+Beltrán Zambrano~\cite{beltran2025} & Modbus TCP / MQTT & Edge + FlexSim + LightGBM & Parcial (Shadow) & Sim (latência e acurácia ML) \\ \hline
+Coppolino et al.~\cite{coppolino2026} & NGSI-LD / MQTT / JSON-LD & FIWARE (Orion-LD) + Simulador & Sim (SMaaS) & Sim (redução de carga em rede) \\ \hline
+Este trabalho & NGSI-v2 / MQTT / Modbus TCP / HTTP & FIWARE (Orion + Cygnus) + FlexSim + Ridge & Parcial (\emph{Digital Shadow} preditivo) & Sim ($R^2=0{,}957$, MAE e latência) \\ \hline
+\end{tabular}
+\end{table*}
+
+Em resumo, os estudos de pesquisa operacional em urgências oferecem modelos estocásticos e preditivos robustos, mas operam sem plataformas abertas de contexto IoT/RTLS em tempo real, enquanto as arquiteturas baseadas em FIWARE resolvem a interoperabilidade ciberfísica e a simulação como serviço, mas ainda não foram aplicadas à dinâmica estocástica de pronto-socorros. Contudo, persiste a lacuna na integração entre motores de simulação dinâmica, plataformas abertas de gerenciamento de contexto IoT e modelos preditivos contínuos conforme a norma ISO/IEC~30173. Este trabalho ocupa essa lacuna ao acoplar o FlexSim Healthcare ao ecossistema FIWARE (Orion, Cygnus e TimescaleDB) e a um modelo de Regressão Ridge para cosimulação híbrida e inferência em tempo real do tempo de permanência hospitalar de apoio à decisão, conforme a Seção~\ref{sec:arquitetura}.
+
+\section{Arquitetura}
+\label{sec:arquitetura}
+
+Para monitorar fluxos assistenciais sem interferir no atendimento clínico, o sistema foi especificado a partir de requisitos funcionais (RF) e não funcionais (RNF) quantificáveis:
+\begin{itemize}
+  \item \textbf{RF1 (Rastreamento e Conformidade Triagem~III):} acompanhar a trajetória de pacientes adultos classificados como Triagem~III desde o registro (\texttt{STA1}), triagem (\texttt{STA2}) e avaliação médica (\texttt{STA3}) até as quatro rotas clínicas pós-avaliação e alta, auditando o limiar institucional de espera $\le 120$~min entre a triagem e a avaliação médica.
+  \item \textbf{RF2 (Cosimulação Híbrida e Predição de LoS):} distinguir pacientes rastreados (fonte física/emulada) versus pacientes simulados (SIM) no FlexSim Healthcare, inferir o tempo total e restante de permanência (LoS) no ingresso à rota clínica e retroalimentar o contexto NGSI-v2.
+  \item \textbf{RNF1 (Taxas de Amostragem e Sincronização):} leitura incremental do \emph{EventLog} SQLite a cada $0{,}2$~s ($5$~Hz), varredura Modbus TCP de $0{,}5$~s ($2$~Hz), pulsos de sinalização de $1{,}0$~s no simulador e tempo mínimo de permanência (\emph{dwell time}) de $20$~s em \texttt{STA1}/\texttt{STA2} e $60$~s em \texttt{STA3} para evitar perda de borda.
+  \item \textbf{RNF2 (Latência, Isolamento e Interface Física):} atraso ponta a ponta inferior a $2{,}0$~s entre a captura do evento e a atualização no barramento de contexto (com \emph{timeout} HTTP de $0{,}5$~s), isolamento de rede em contêineres Docker e taxa serial determinística de 9600~bps no display físico de alerta.
+\end{itemize}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.90\textwidth]{arquitetura_dt.jpeg}
+\caption{Arquitetura do Gêmeo Digital Preditivo de apoio à decisão (\emph{Digital Shadow}) e integração entre borda SIL, cosimulação DES e barramento FIWARE (bordas tracejadas azuis indicam componentes emulados em SIL; roxas contínuas, serviços reais em contêineres Docker; laranja, simulação DES no FlexSim; e verde, hardware físico real).}
+\label{fig:arquitetura}
+\end{figure*}
+
+A Figura~\ref{fig:arquitetura} ilustra a arquitetura estruturada segundo os domínios funcionais da norma ISO/IEC~30141~\cite{iso30141}. A infraestrutura de mensageria, contexto e persistência é orquestrada via Docker Compose na rede \emph{bridge} isolada \texttt{iot-network}, composta por 9 serviços persistentes (\texttt{mqtt\_broker}, \texttt{jetson\_edge}, \texttt{modbus\_bridge}, \texttt{fiware-mongo}, \texttt{fiware-orion}, \texttt{fiware-iot-agent}, \texttt{timescaledb}, \texttt{fiware-cygnus} e \texttt{grafana}) e 1 serviço sob demanda (\texttt{sensor\_emulado}), totalizando 10 contêineres acoplados ao ambiente \emph{host} Windows que executa o FlexSim Healthcare, o módulo de auditoria física Modbus/Serial e o serviço de inferência preditiva.
+
+Cada bloco da Figura~\ref{fig:arquitetura} responde diretamente aos requisitos especificados:
+\begin{enumerate}
+  \item \textbf{Percepção e Filtragem na Borda (SCD / ASD):} os nós vestíveis UWB (RAK19007/RAK13801/RAK4631) e gateways BLE/Wi-Fi (ESP32), emulados em \emph{Software-in-the-Loop} pelo contêiner \texttt{sensor\_emulado}, publicam eventos brutos (\texttt{IN}/\texttt{OUT} com limiar RSSI de $-65$~dBm) nos tópicos \texttt{sensor/STA1..3} via \texttt{mqtt\_broker}. Para atender ao RNF1 sem falsos disparos por oscilação de sinal, o nó \texttt{jetson\_edge} executa uma Máquina de Estados Finitos (\texttt{armed}) que valida transições sequenciais, anexa carimbos temporais sincronizados via NTP e realiza roteamento duplo (\emph{fan-out}) para a simulação (\texttt{datos/paciente}) e para o contexto (\texttt{/hospital/paciente001/attrs}).
+  \item \textbf{Acoplamento OT/Simulação e Auditoria Física (SCD / UD):} para cumprir o RF1 e o RF2 sem atuação eletromecânica direta sobre o paciente, a ponte \texttt{modbus\_bridge} converte eventos MQTT em pulsos de $1{,}0$~s nos \emph{Coils} 0--3 do servidor Modbus TCP do FlexSim Healthcare (porta 502). Enquanto o motor DES simula o fluxo concorrente do hospital, o módulo de auditoria física realiza varredura a cada $0{,}5$~s nos \emph{Coils} de retorno 4--6 e envia via porta serial (\texttt{COM10}, 9600~bps) para um microcontrolador Arduino com display LCD 16$\times$2 I2C os horários de cada etapa e o veredito de conformidade Triagem~III ($\le 120$~min).
+  \item \textbf{Contexto NGSI-v2, Persistência e Inferência (ASD / UD):} o \texttt{fiware-iot-agent} traduz os tópicos MQTT para a entidade \texttt{Paciente001} no \texttt{fiware-orion} (apoiado pelo \texttt{fiware-mongo}), enquanto o \texttt{fiware-cygnus} grava as mutações na hipertabela \texttt{hospital.urgencias\_paciente001\_paciente} no \texttt{timescaledb}. Paralelamente, o serviço de inferência preditiva lê o \emph{EventLog} SQLite em modo somente leitura a cada $0{,}2$~s, acompanha a ocupação instantânea do hospital (\texttt{WIP}), executa o modelo Ridge no ingresso às rotas clínicas e atualiza a entidade no Orion via \texttt{HTTP POST} (\texttt{?options=upsert}) com os atributos operacionais e preditivos da entidade (detalhados na Seção~\ref{sec:implementacao}), alimentando os painéis do \texttt{grafana}.
+\end{enumerate}
+
+A Tabela~\ref{tab:decisoes} resume as decisões arquiteturais adotadas, as alternativas descartadas e seus compromissos técnicos (\emph{trade-offs}) medidos em operação.
+
+\begin{table*}[t]
+\caption{Decisões arquiteturais, alternativas descartadas e compromissos técnicos adotados.}
+\label{tab:decisoes}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|p{0.15\textwidth}|p{0.21\textwidth}|p{0.22\textwidth}|p{0.34\textwidth}|}
+\hline
+\textbf{Dimensão} & \textbf{Escolha Adotada} & \textbf{Alternativas Descartadas} & \textbf{Justificativa e Custo (\emph{Trade-off})} \\ \hline
+Protocolo de Borda e OT & MQTT na borda + Modbus TCP bidirecional (Coils 0--6) & HTTP REST direto nos sensores; OPC-UA na integração com o FlexSim & Baixa sobrecarga de cabeçalho em telemetria assíncrona (MQTT) e suporte determinístico nativo no módulo de emulação do FlexSim (Modbus TCP). \emph{Custo:} manutenção da ponte \texttt{modbus\_bridge} ($16{,}80$~MiB de RAM) e restrição de pulso mínimo ($1{,}0$~s) e \emph{dwell time} ($\ge 20$~s). \\ \hline
+Plataforma de Contexto & Ecossistema FIWARE (Orion NGSI-v2 + IoT Agent + Cygnus/TimescaleDB) & Broker MQTT conectado diretamente ao banco; plataforma proprietária & Desacopla o estado corrente da entidade das séries temporais históricas, garantindo interoperabilidade aberta. \emph{Custo:} consumo medido de $629{,}8$~MiB de RAM nos serviços base (liderado por \texttt{fiware-cygnus} com $206{,}40$~MiB e \texttt{fiware-mongo} com $168{,}80$~MiB). \\ \hline
+Local de Processamento & Híbrido: FSM na borda (\texttt{jetson\_edge}) + inferência ML no \emph{host} & Processamento integral na nuvem; execução de ML embarcada no FlexSim & A filtragem na borda bloqueia oscilações antes da rede com pegada reduzida ($12{,}56$~MiB de RAM), enquanto a inferência em Python no \emph{host} consulta o SQLite local a $5$~Hz sem travar o motor DES. \emph{Custo:} acoplamento ao sistema de arquivos do \emph{host} para leitura do \texttt{EventLog.sqlite}. \\ \hline
+Modelo de Dados & Entidade única NGSI-v2 (\texttt{Paciente001}) + hipertabela colunar & Esquema relacional normalizado multi-tabela; documentos JSON livres & Consolida telemetria de localização e predição de LoS em uma única entidade (\emph{upsert}) e permite agregações SQL diretas no Grafana. \emph{Custo:} gravação de uma linha completa com metadados JSONB no TimescaleDB por atributo atualizado. \\ \hline
+\end{tabular}
+\end{table*}
+
+\section{Implementação}
+\label{sec:implementacao}
+
+A arquitetura do Gêmeo Digital Preditivo de apoio à decisão (\emph{Digital Shadow}) integra hardware físico em bancada para auditoria local, um ambiente de simulação a eventos discretos e microsserviços conteinerizados em Docker (\texttt{iot-network}). Para garantir a reprodutibilidade e a clareza metodológica, distingue-se explicitamente o que opera em contêineres, o que executa nativamente no \emph{host} e o que utiliza hardware físico real:
+
+\begin{itemize}
+    \item \textbf{Camada Física e Interface Local (Hardware Real):} Um microcontrolador Arduino UNO R3 conectado via interface serial USB (\texttt{COM10}, 9600~bps) a um módulo display LCD $16 \times 2$ com interface I2C (endereço \texttt{0x27}). O dispositivo atua como painel físico de borda, recebendo tramas ASCII (\texttt{Linha1|Linha2}) enviadas pelo módulo local \texttt{monitor\_reg\_tri\_eval.py} (em execução no \emph{host}), que consulta os \textit{coils} \texttt{4..6} do simulador a cada $0{,}5\text{ s}$ para exibir as transições assistenciais e o alerta de cumprimento da meta de Triagem~III ($\le 120\text{ min}$).
+    \item \textbf{Borda, Comunicação e Plataforma (10 Serviços em Contêineres):} Os serviços de emulação de sensores, roteamento e persistência executam em contêineres Docker isolados na rede \texttt{iot-network}. Três módulos customizados em Python (\texttt{sensor\_emulado}, \texttt{jetson\_edge} e \texttt{modbus\_bridge}) geram eventos SIL, filtram transições de entrada e saída (\texttt{IN}/\texttt{OUT}) por estação com roteamento duplo e traduzem eventos em pulsos Modbus TCP de $1\text{ s}$ (porta \texttt{502}, \textit{coils} 0 a 3). O broker Eclipse Mosquitto (porta \texttt{1883}) gerencia o barramento MQTT, enquanto a plataforma FIWARE centraliza o contexto no Orion Context Broker (porta \texttt{1026}, cabeçalhos \texttt{fiware-service: hospital} e \texttt{fiware-servicepath: /urgencias}), persistindo séries temporais via Cygnus (porta \texttt{5080}) no banco TimescaleDB (porta \texttt{5432}) para visualização em painéis Grafana (porta \texttt{3000}).
+    \item \textbf{Simulação Hospitalar e Inferência Preditiva (Execução no Host):} O fluxo assistencial de urgências (Registro, Triagem, Avaliação Médica e rotas de exames, medicamentos, procedimentos e interconsulta) é simulado no FlexSim Healthcare no \emph{host} Windows e registrado em banco SQLite local (\texttt{EventLog.sqlite}). O serviço analítico \texttt{monitor\_flexsim.py} (também executado no \emph{host} em Python) lê esse registro a cada $0{,}2\text{ s}$, executa o modelo preditivo baseado em regressão Ridge ($R^2 = 0{,}957$) após a avaliação médica e atualiza o estado no Orion via requisições HTTP \textit{upsert} NGSI-v2.
+\end{itemize}
+
+A Tabela~\ref{tab:versoes} sintetiza os componentes, o ambiente de execução (contêiner versus \emph{host}) e as versões utilizadas na avaliação.
+
+\begin{table*}[htbp]
+\centering
+\footnotesize
+\caption{Componentes, ambiente de execução e versões usados na avaliação.}
+\label{tab:versoes}
+\setlength{\tabcolsep}{6pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}|l|l|l|}
+\hline
+\textbf{Componente} & \textbf{Execução} & \textbf{Versão / Imagem} \\ \hline
+Orion Context Broker & Contêiner & \texttt{fiware/orion:3.10.1} \\ \hline
+IoT Agent JSON & Contêiner & \texttt{fiware/iotagent-json:2.2.0} \\ \hline
+Eclipse Mosquitto & Contêiner & \texttt{eclipse-mosquitto:2.0.18} \\ \hline
+MongoDB & Contêiner & \texttt{mongo:5.0} \\ \hline
+Cygnus & Contêiner & \texttt{fiware/cygnus-ngsi:2.19.0} \\ \hline
+TimescaleDB & Contêiner & \texttt{timescale/timescaledb:2.11.2-pg14} \\ \hline
+Grafana & Contêiner & \texttt{grafana/grafana:10.2.0} \\ \hline
+Módulos Python de borda & Contêiner (3) & \texttt{python:3.11-slim} \\ \hline
+FlexSim e monitores locais & \emph{Host} Windows & FlexSim HC / Python 3.11 \\ \hline
+\end{tabular*}
+\end{table*}
+
+\textbf{Modelo de Dados NGSI-v2 e Carimbos de Tempo:} O contexto do paciente acompanhado pelo Gêmeo Digital é representado no Orion pela entidade \texttt{Paciente001} (tipo \texttt{Paciente}), estruturada em dez atributos:
+\begin{itemize}
+    \item \textbf{Identificação e Roteamento (\texttt{Text}):} \texttt{paciente\_id} (identificador do fluxo na simulação), \texttt{etapa\_atual} (estação assistencial corrente) e \texttt{rota\_encaminhada} (rota definida após avaliação médica).
+    \item \textbf{Indicadores de Ocupação (\texttt{Number}, unidade: pacientes):} \texttt{ocupacao\_hospital} (pacientes ativos totais), \texttt{ocupacao\_avaliacao} (pacientes em atendimento médico) e \texttt{ocupacao\_rotas\_longas} (pacientes em exames, procedimentos ou interconsultas).
+    \item \textbf{Métricas Temporais (\texttt{Number}, unidade: minutos):} \texttt{tempo\_decorrido} (tempo transcorrido desde o ingresso), \texttt{tempo\_total\_estimado} (previsão total gerada pelo modelo), \texttt{tempo\_restante\_estimado} (diferença entre a previsão total e o tempo decorrido) e \texttt{tempo\_real\_final} (duração efetiva, mantida nula/omitida durante o atendimento e preenchida exclusivamente no evento de alta hospitalar).
+\end{itemize}
+
+Quanto à rastreabilidade temporal, o sistema distingue o tempo do processo simulado do instante de chegada na plataforma: as métricas de duração (\texttt{tempo\_decorrido} e demais indicadores temporais) são computadas em minutos a partir do relógio interno de simulação do FlexSim, ao passo que o instante de chegada e persistência na plataforma FIWARE é registrado automaticamente pelos metadados \texttt{dateModified} (no Orion) e \texttt{recvTime} (nas tabelas históricas persistidas pelo Cygnus no TimescaleDB), refletindo o relógio real do servidor no momento da recepção.
+
+\section{Gêmeo digital}
+\label{sec:gemeo}
+
+O núcleo analítico da arquitetura integra um modelo de simulação a eventos discretos (FlexSim Healthcare), desenvolvido em trabalho anterior do autor sobre dados reais anonimizados do fluxo de Triagem~III de um serviço de urgências, para uso exclusivamente acadêmico. Esse simulador reproduz a dinâmica estocástica das filas e estações clínicas do pronto-socorro e acopla-se a um modelo preditivo supervisionado, acionado no instante em que o paciente conclui a avaliação médica e ingressa em sua rota assistencial.
+
+\textbf{Modelo, Estados e Parâmetros:} O estado operacional do paciente acompanhado é representado pelo vetor de características extraído no momento da remissão pós-avaliação: seis métricas temporais individuais das etapas iniciais (\texttt{espera\_registro}, \texttt{dur\_Registro}, \texttt{espera\_triagem}, \texttt{dur\_Triagem}, \texttt{espera\_avaliacao}, \texttt{dur\_Avaliacao\_Medica}), o tempo acumulado até o encaminhamento ($t_{\text{rem}}$), cinco indicadores instantâneos de congestão (\textit{Work-in-Process} --- $W_{\text{total}}$, $W_{\text{aval}}$, $W_{\text{rotas}}$, $W_{\text{med/obs}}$, $W_{\text{outros}}$) e a rota clínica designada (\texttt{Rota\_1\_Medicamentos}, \texttt{Rota\_2\_Exames}, \texttt{Rota\_3\_Procedimentos} ou \texttt{Rota\_4\_Interconsulta}). O \textit{pipeline} aplica padronização z-score (\texttt{StandardScaler}) às $12$ variáveis numéricas e codificação \textit{one-hot} à rota clínica, totalizando $16$ atributos que alimentam um regressor linear regularizado Ridge ($\alpha = 1{,}0$). O tempo total de permanência $\hat{T}_{\text{total}}$ e o tempo restante $\hat{T}_{\text{rest}}$ (em minutos) são estimados pela Equação~\eqref{eq:modelo}:
+\begin{equation}
+  \hat{T}_{\text{total}} = \beta_0 + \sum_{j=1}^{16} \beta_j x_j, \qquad \hat{T}_{\text{rest}} = \max\!\left(0,\, \hat{T}_{\text{total}} - t_{\text{rem}}\right)
+  \label{eq:modelo}
+\end{equation}
+onde $x_j$ denota os atributos transformados e $\beta_0, \beta_j$ representam os coeficientes ajustados do modelo.
+
+\textbf{Sincronização e Taxa de Atualização:} A sincronização opera orientada a eventos (\textit{event-driven}) a partir das transições \texttt{IN}/\texttt{OUT} da borda (\texttt{jetson\_edge}) via MQTT e pulsos Modbus TCP (\textit{coils} \texttt{0..3}), complementada por dois ciclos periódicos: (i) varredura a cada $0{,}2\text{ s}$ ($5\text{ Hz}$) do \texttt{EventLog.sqlite} para cálculo de WIP, inferência Ridge e atualização da entidade \texttt{Paciente001} no Orion; e (ii) leitura a cada $0{,}5\text{ s}$ ($2\text{ Hz}$) dos \textit{coils} \texttt{4..6} para auditoria da meta de Triagem~III ($\le 120\text{ min}$) no LCD $16 \times 2$. Essa cadência é justificada pela escala das decisões apoiadas: como as etapas assistenciais e o tempo médio até a remissão ($92{,}43\text{ min}$) evoluem na ordem de minutos, taxas sub-segundo garantem detecção imediata de gargalos sem saturar o barramento MQTT ou o Orion.
+
+\textbf{Verificação, Validação e Maturidade:} O conjunto consolidou $33$ execuções independentes de simulação, totalizando $606$ pacientes concluídos ($282$ na Rota~1, $155$ na Rota~2, $116$ na Rota~3 e $53$ na Rota~4). A verificação estrutural assegurou ausência de vazamento de dados (\textit{data leakage}), restringindo as entradas às variáveis observáveis até o início da rota pós-avaliação. Na validação com dados não utilizados no ajuste, o Ridge alcançou $\text{MAE} = 13{,}38\text{ min}$ e $R^2 = 0{,}957$, superando \textit{Random Forest} ($14{,}32\text{ min}$, $0{,}953$) e \textit{Gradient Boosting} ($14{,}50\text{ min}$, $0{,}954$).
+
+Embora a arquitetura opere com retroalimentação informacional contínua (Orion e Grafana) e auditoria física local no LCD $16 \times 2$, segundo a taxonomia estrita de Kritzinger et al.~\cite{kritzinger2018}, a solução classifica-se como uma Sombra Digital (\textit{Digital Shadow}) de apoio à decisão: há fluxo automatizado do ambiente físico/emulado para o espaço digital, enquanto o retorno ao ambiente físico ocorre via alertas e suporte à decisão humana, sem atuação autônoma fechada sobre recursos hospitalares. Quanto à maturidade alinhada às normas ISO/IEC 30141 e ISO/IEC 30173, o sistema atinge os níveis descritivo (sincronização NGSI-v2 no Orion e séries históricas no TimescaleDB), diagnóstico (auditoria em tempo real do SLA de $\le 120\text{ min}$ no hardware físico) e preditivo (estimativa validada de permanência), estabelecendo a base para futura evolução a controle autônomo bidirecional.
+
+\section{Avaliação experimental}
+\label{sec:avaliacao}
+
+\emph{Perguntas e hipóteses.} A avaliação investiga duas hipóteses:
+\begin{itemize}
+  \item \emph{H1 (Sincronização):} o acoplamento híbrido borda--FIWARE--FlexSim mantém a latência ponta a ponta do nó ao Orion abaixo de $2{,}0\text{ s}$ (RNF2) em regime estacionário, com mediana e p95 inferiores ao limiar.
+  \item \emph{H2 (Predição):} o regressor linear regularizado (Ridge) supera a linha de base estatística e os modelos de referência baseados em árvores na estimativa do tempo total de permanência no momento da remissão pós-avaliação médica.
+\end{itemize}
+
+\emph{Configuração do ensaio.} Os experimentos foram conduzidos em uma estação de trabalho Intel Core i5-10300H ($2{,}50\text{ GHz}$), $16{,}0\text{ GB}$ de RAM ($7{,}67\text{ GiB}$ alocados ao WSL2/Docker), Windows 11 Pro, executando simultaneamente o FlexSim Healthcare, os monitores locais em Python e os contêineres da rede \texttt{iot-network}, conectados via serial USB (\texttt{COM10}, 9600~bps) ao Arduino UNO R3 com LCD $16 \times 2$. Para H2, utilizou-se o conjunto de $606$ pacientes provenientes de $33$ execuções independentes da simulação, particionado em $80\%$ treino ($484$) e $20\%$ teste ($122$) com semente fixa (\texttt{random\_state=42}). Para H1, mediram-se os eventos únicos persistidos no Orion e no TimescaleDB ao longo das $33$ execuções.
+
+\emph{Métricas e forma de medição.}
+\begin{itemize}
+  \item \emph{Predição (H2):} erro médio absoluto (MAE, em minutos) e coeficiente de determinação ($R^2$), calculados sobre o conjunto de teste ($n=122$).
+  \item \emph{Latência (H1):} diferença entre o carimbo emitido na borda (\texttt{TimeInstant}) e o instante de recepção no Orion (\texttt{dateModified}), denotada $L_{\text{nó}\to\text{Orion}}$; como métrica secundária, a diferença até a persistência no TimescaleDB (\texttt{recvtime}), denotada $L_{\text{nó}\to\text{TSDB}}$. Reportam-se número de eventos únicos ($n$), mediana e percentil~95 (p95).
+  \item \emph{Pegada computacional:} memória residente (MiB) e CPU agregada (\%) dos contêineres ativos em regime ocioso/ativo leve.
+\end{itemize}
+
+\emph{Linha de base.} Para H2, adota-se como linha de base estatística o preditor naïve $\hat{T}=\bar{T}_{\text{rota}}$, isto é, a média histórica do tempo total por rota clínica calculada apenas no conjunto de treino, além dos modelos de referência \textit{Random Forest} ($200$ estimadores, profundidade $8$) e \textit{Gradient Boosting} ($150$ estimadores, taxa $0{,}05$, profundidade $4$). Para H1, adota-se como linha de base o envio de um \texttt{POST} HTTP direto ao Orion a $1\text{ Hz}$ (sem MQTT, sem FSM de borda e sem Modbus), medindo-se o tempo de resposta do \texttt{POST} direto ao Orion.
+
+\emph{Número de repetições.} H2: $33$ execuções independentes, $606$ pacientes concluídos ($282$ Rota~1, $155$ Rota~2, $116$ Rota~3, $53$ Rota~4). H1: $188$ eventos únicos ($576$ registros de atributos), dos quais $164$ em regime estacionário e $24$ retidos em reconexões de contêineres entre baterias de ensaio; a linha de base de latência foi medida com $n=20$ amostras.
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\caption{Latência de ponta a ponta, do nó ao Orion ($n$ eventos únicos por configuração).}
+\label{tab:resultados}
+\begin{tabular}{|p{2.9cm}|c|c|c|}
+\hline
+\textbf{Configuração} & \textbf{n} & \textbf{Med. (ms)} & \textbf{p95 (ms)} \\ \hline
+Linha de base (POST direto ao Orion, 1~Hz) & 20 & 5,5 & 98,8 \\ \hline
+Este trabalho (MQTT + FSM + Modbus + Orion) & 164 & 26,0 & 710,0 \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Desempenho preditivo no conjunto de teste ($n = 122$ pacientes).}
+\label{tab:ia_resultados}
+\begin{tabular}{|p{3.0cm}|c|c|}
+\hline
+\textbf{Modelo} & \textbf{MAE (min)} & \textbf{$R^2$} \\ \hline
+Linha de base estatística ($\bar{T}_{\text{rota}}$) & 16,61 & 0,945 \\ \hline
+\textit{Gradient Boosting} (referência) & 14,50 & 0,954 \\ \hline
+\textit{Random Forest} (referência) & 14,32 & 0,953 \\ \hline
+Regressão Ridge (este trabalho) & 13,38 & 0,957 \\ \hline
+\end{tabular}
+\end{table}
+
+\emph{Leitura dos resultados.} Em H2 (Tabela~\ref{tab:ia_resultados}), a linha de base estatística $\bar{T}_{\text{rota}}$ obteve $\text{MAE}=16{,}61\text{ min}$ e $R^2=0{,}945$, confirmando que a rota clínica explica a maior parte da variância do tempo total, mas deixando erro residual relevante decorrente da variabilidade intra-rota. A Ridge obteve $\text{MAE}=13{,}38\text{ min}$ e $R^2=0{,}957$, reduzindo o erro em $3{,}23\text{ min}$ ($\approx 19{,}4\%$) frente à linha de base, em $0{,}94\text{ min}$ frente ao Random Forest ($14{,}32\text{ min}$) e em $1{,}12\text{ min}$ frente ao Gradient Boosting ($14{,}50\text{ min}$); a superioridade sobre os modelos de árvore é pequena e deve ser lida como evidência de que a relação é majoritariamente aditiva, não como dominância ampla. Em H1 (Tabela~\ref{tab:resultados}), a linha de base (POST direto ao Orion, $n=20$) apresentou mediana de $5{,}5\text{ ms}$ e p95 de $98{,}8\text{ ms}$; a arquitetura proposta, no regime estacionário ($164$ de $188$ eventos, $87{,}2\%$), apresentou mediana de $26{,}0\text{ ms}$ e p95 de $710{,}0\text{ ms}$, ambos abaixo de $2{,}0\text{ s}$. A diferença na latência de transporte reflete o maior número de saltos da proposta (MQTT $\to$ IoT Agent $\to$ Orion) e não constitui desvantagem operacional, pois a proposta compensa com detecção mais rápida na borda (Modbus a $2\text{ Hz}$ contra polling a $1\text{ Hz}$) e com filtragem por FSM. Na série completa ($n=188$), o p95 sobe para $265{,}16\text{ s}$ devido a $24$ pacotes retidos em reconexões. Portanto, H1 é sustentada em operação sem reconexões e \emph{não} na série completa: $12{,}8\%$ dos eventos excederam o limiar. Os números \emph{não} dizem que o sistema cumpre RNF2 em produção real, pois a linha de base e o regime estacionário foram medidos na mesma máquina, sem jitter de rede, e a métrica de transporte não inclui o atraso de detecção por polling (até $1\text{ s}$). O consumo dos nove serviços persistentes foi de $\approx 629{,}8\text{ MiB}$ de RAM e $<1{,}0\%$ de CPU agregada, com \texttt{jetson\_edge} ($12{,}56\text{ MiB}$) e \texttt{modbus\_bridge} ($16{,}80\text{ MiB}$) leves frente a \texttt{fiware-cygnus} ($206{,}40\text{ MiB}$) e \texttt{fiware-mongo} ($168{,}80\text{ MiB}$).
+
+\emph{Ameaças à validade.} Validade externa: os eventos de campo foram emulados em \textit{Software-in-the-Loop}, o fluxo assistencial foi simulado em DES em uma única máquina, sem interferência eletromagnética, perda de pacotes ou jitter de rede hospitalar real; o modelo foi calibrado para Triagem~III e validado em $33$ execuções ($606$ pacientes), limitando a generalização a outras categorias de risco sem recalibração. Validade interna: o acoplamento via leitura periódica do \texttt{EventLog.sqlite} no \emph{host} e o represamento de mensagens MQTT durante reinícios introduzem variabilidade na cauda da latência; o split por paciente (e não por execução) pode inflar o desempenho se houver correlação intrarrun, o que se mitiga com validação cruzada agrupada por execução. Validade de conclusão: o número de repetições ($33$ execuções de simulação e $n=20$ na linha de base de latência) é modesto e uma única divisão treino/teste com semente fixa é frágil; recomenda-se reportar média $\pm$ desvio em validação cruzada e ampliar $n$ na linha de base para maior precisão nas caudas (p95).
+
+\section{Segurança e confiabilidade}
+\label{sec:seguranca}
+
+Por operar sobre protocolos industriais e de IoT abertos em ambiente hospitalar, a arquitetura foi analisada segundo o modelo de ameaças STRIDE, considerando a superfície exposta entre a emulação de campo, a rede interna de contêineres (\texttt{iot-network}) e o ambiente \emph{host}. As ameaças mais críticas identificadas no protótipo são: (i) \emph{Spoofing} (falsificação de identidade), caso um cliente não autorizado publique tópicos MQTT na porta \texttt{1883} ou envie requisições HTTP ao Orion Context Broker na porta \texttt{1026} forjando eventos da entidade \texttt{Paciente001}; (ii) \emph{Tampering} (adulteração em trânsito), decorrente da ausência de cifragem TLS nas comunicações internas MQTT, HTTP NGSI-v2 e Modbus TCP (porta \texttt{502}), o que permitiria alterar valores de localização, RSSI ou registradores de controle em uma rede compartilhada; (iii) \emph{Information Disclosure} (divulgação de informação), associada à exposição de metadados assistenciais e tempos de permanência caso os serviços de contexto ou o painel Grafana sejam expostos fora do \emph{host} local sem controle de acesso; (iv) \emph{Denial of Service} (negação de serviço), caracterizada por inundação de mensagens no \emph{broker} MQTT ou represamento de filas durante reconexões de contêineres, conforme observado na cauda de latência da Seção~\ref{sec:avaliacao}; e (v) \emph{Repudiation} e \emph{Elevation of Privilege}, viabilizadas pela ausência de autenticação/autorização nos endpoints internos, que permitiriam a um cliente interno negar o envio de comandos ou explorar portas administrativas caso o isolamento de rede fosse rompido.
+
+\emph{Defesas implementadas e verificação.} No escopo do protótipo experimental, foram implementadas e verificadas quatro camadas de defesa e saneamento: (1) isolamento de rede via sub-rede privada Docker (\texttt{iot-network}), restringindo a comunicação direta entre Orion, MongoDB, IoT Agent, Cygnus e TimescaleDB sem expor portas internas de banco de dados ao exterior; (2) filtragem determinística na borda (\texttt{jetson\_edge}) por máquina de estados finitos (FSM) com histerese de sinal RSSI, que rejeita transições inconsistentes e ruído antes do encaminhamento ao IoT Agent; (3) segregação lógica multi-inquilino no FIWARE por meio dos cabeçalhos obrigatórios \texttt{fiware-service} (\texttt{hospital}) e \texttt{fiware-servicepath} (\texttt{/urgencias}), impedindo colisões de contexto; e (4) validação tipada de atributos NGSI-v2 e auditoria física independente no display LCD $16 \times 2$ conectado via serial USB (\texttt{COM10}). A eficácia desses mecanismos foi verificada nos testes de integração por meio de: inspeção da rede Docker confirmando que apenas as portas de serviço necessárias (\texttt{1026}, \texttt{1883} e \texttt{3000}) ficam acessíveis e que os bancos internos (MongoDB e TimescaleDB) não são expostos; rejeição de pacotes fora de sequência e de oscilações de RSSI abaixo de $-65$~dBm pela FSM; teste de consulta ao Orion com e sem os cabeçalhos \texttt{fiware-service}/\texttt{fiware-servicepath}, confirmando o isolamento de contexto; coerência entre o estado exibido no LCD (via \textit{coils} \texttt{4..6}) e os registros persistidos no TimescaleDB; e estabilidade de memória ($\approx 629{,}8\text{ MiB}$) ao longo das $33$ execuções. Para implantação em produção hospitalar, permanecem como requisitos obrigatórios a habilitação de TLS/mTLS no MQTT e HTTP, autenticação e controle de acesso baseado em papéis (via componentes FIWARE Keyrock e Wilma), registro de auditoria para não repúdio e pseudonimização de identificadores clínicos em conformidade com a LGPD.
+
+\emph{Pontos únicos de falha e operação degradada.} Os principais pontos únicos de falha (SPOF) concentram-se no \emph{broker} MQTT (\texttt{mqtt\_broker}), no Orion Context Broker (\texttt{fiware-orion}), na ponte \texttt{modbus\_bridge} e no arquivo local \texttt{EventLog.sqlite} compartilhado no \emph{host} Windows. Caso ocorra perda de conectividade de rede ou indisponibilidade dos contêineres FIWARE, o nó de borda mantém o processamento local da FSM sem bloquear a aquisição de campo, enquanto o microcontrolador Arduino UNO R3 preserva no LCD $16 \times 2$ o último estado válido recebido pela interface serial, evitando falhas silenciosas na sinalização física. Da mesma forma, caso o simulador FlexSim ou o módulo preditivo Ridge fiquem indisponíveis, o sistema opera em modo de degradação graciosa: como a solução constitui uma Sombra Digital (\emph{Digital Shadow}) de apoio à decisão sem atuação direta sobre equipamentos médicos ou protocolos de triagem, a interrupção do gêmeo suspende apenas as estimativas prospectivas e painéis analíticos no Grafana, sem comprometer a continuidade do fluxo assistencial físico.
+
+\section{Conclusão}
+\label{sec:conclusao}
+
+Em resposta à questão de pesquisa formulada na Introdução, este trabalho demonstrou que a integração desacoplada entre um motor de simulação a eventos discretos (FlexSim Healthcare), o ecossistema aberto FIWARE (Orion Context Broker, IoT Agent e Cygnus/TimescaleDB) e um regressor linear regularizado (Ridge) viabiliza a cosimulação híbrida e a inferência preditiva em tempo real do tempo de permanência hospitalar sob o paradigma de Sombra Digital (\emph{Digital Shadow}). Nos ensaios experimentais, o sistema alcançou latência mediana de sincronização de $26{,}0\text{ ms}$ e percentil~95 de $710{,}0\text{ ms}$ em regime estacionário ($164$ de $188$ eventos únicos, abaixo do requisito operacional de $2{,}0\text{ s}$), com consumo agregado de aproximadamente $629{,}8\text{ MiB}$ de memória RAM nos nove serviços conteinerizados persistentes. Na etapa preditiva acionada no ingresso às rotas clínicas pós-avaliação médica ($n = 606$ pacientes em $33$ execuções), o modelo Ridge obteve $R^2 = 0{,}957$ e $\mathrm{MAE} = 13{,}38\text{ min}$, superando a linha de base estatística por rota ($\mathrm{MAE} = 16{,}61\text{ min}$, redução de $19{,}4\%$) e os modelos de referência baseados em árvores (\emph{Random Forest} com $14{,}32\text{ min}$ e \emph{Gradient Boosting} com $14{,}50\text{ min}$).
+
+\emph{Limitações.} Quatro limitações principais delimitam o alcance dos resultados obtidos: (i) a aquisição de campo foi emulada em \emph{Software-in-the-Loop} e executada em uma única estação \emph{host} Windows, desconsiderando interferências eletromagnéticas, jitter de rede hospitalar real e latências de leitura de dispositivos físicos distribuídos; (ii) o acoplamento com o FlexSim depende da leitura periódica do arquivo \texttt{EventLog.sqlite} no sistema de arquivos local, introduzindo latência de detecção por \emph{polling} e restrições de portabilidade entre sistemas operacionais; (iii) o represamento de mensagens MQTT durante reinicializações de contêineres elevou o p95 da série completa ($n = 188$) para $265{,}16\text{ s}$, exigindo filtragem de mensagens retidas na borda; e (iv) o modelo preditivo foi calibrado exclusivamente para pacientes de Triagem~III e validado com partição simples treino/teste, sem retroalimentação automática de controle sobre o processo físico (caracterizando Sombra Digital, e não Gêmeo Digital bidirecional completo).
+
+\emph{Trabalhos futuros.} Como continuidade direta deste protótipo, planejam-se quatro evoluções concretas: (1) substituir o acoplamento via \texttt{EventLog.sqlite} por comunicação direta orientada a eventos ou sockets entre o FlexSim e o \emph{broker} MQTT, eliminando o atraso de \emph{polling} e descartando pacotes retidos em reconexões; (2) habilitar segurança de ponta a ponta para ambiente hospitalar com TLS/mTLS no MQTT e HTTP, autenticação e autorização via FIWARE Keyrock/Wilma e pseudonimização de identificadores clínicos conforme a LGPD; (3) expandir o modelo preditivo para todas as categorias de risco de triagem (Triagem~I a V) com validação cruzada agrupada por execução e aprendizado incremental; e (4) evoluir a arquitetura de Sombra Digital para Gêmeo Digital bidirecional em malha fechada, recomendando automaticamente realocação dinâmica de médicos e abertura de postos de triagem diante de cenários previstos de superlotação.
+
+\emph{Nível de maturidade tecnológica (TRL).} A solução desenvolvida situa-se no nível \emph{TRL~4} (validação de tecnologia em ambiente de laboratório), evidenciado pela integração funcional completa dos componentes conteinerizados FIWARE, do nó de borda com máquina de estados finitos, da auditoria física em hardware real (Arduino UNO R3 com display LCD $16 \times 2$ via interface serial), da cosimulação em FlexSim Healthcare e da execução em tempo real do modelo preditivo Ridge sobre $33$ baterias experimentais documentadas.
+
+% =============================================================================
+\section{Referências}
+\label{sec:referencias}
+% Pelo menos oito fontes pertinentes; normas citadas pelo número e ano.
+% Só as obras citadas com \cite aparecem. Preencha o doi sempre que existir.
+\printbibliography[heading=none]
+
+\section*{Apêndice: reprodutibilidade}
+
+O código-fonte da arquitetura conteinerizada (\texttt{docker-compose.yml}), os scripts de avaliação de latência e de treinamento preditivo (\texttt{scripts/}) e a base consolidada de $606$ pacientes (\nolinkurl{data/processed/01_pacientes_concluidos_duracao.csv}) estão disponíveis no repositório público \url{https://github.com/jairbeltr/sombra-digital-hospitalar}, sob a etiqueta \texttt{entrega-final} (commit \texttt{822275c}).
+
+Para reproduzir as tabelas da Seção~\ref{sec:avaliacao} a partir do diretório raiz do repositório:
+
+\begin{itemize}
+  \item \emph{Infraestrutura e pegada computacional:} inicializa-se a pilha de serviços com \texttt{docker compose up -d} e verifica-se o consumo de memória e CPU dos contêineres em regime ocioso/ativo leve com \texttt{docker stats --no-stream}.
+  \item \emph{Tabela~\ref{tab:resultados} (Latência ponta a ponta):} as métricas da arquitetura proposta ($n = 164$ em regime estacionário e $n = 188$ na série completa) são extraídas do TimescaleDB via \texttt{docker exec -i timescaledb psql -U postgres -d postgres < scripts/eval\_latencia.sql}; a linha de base HTTP (\texttt{POST} direto ao Orion a $1\text{ Hz}$, $n = 20$) é executada com \texttt{python scripts/baseline\_orion\_post.py}.
+  \item \emph{Tabela~\ref{tab:ia_resultados} (Desempenho preditivo):} a comparação entre a Regressão Ridge, a linha de base estatística ($\bar{T}_{\text{rota}}$), \emph{Random Forest} e \emph{Gradient Boosting} sobre os $606$ pacientes (\texttt{random\_state=42}) é reproduzida executando \texttt{python scripts/train\_eval\_ridge.py --data} \nolinkurl{data/processed/01_pacientes_concluidos_duracao.csv}.
+\end{itemize}
+
+\section*{Agradecimentos}
+
+O autor agradece ao Programa de Pós-Graduação em Engenharia Elétrica do Centro Universitário FEI pela oportunidade e acolhimento para cursar esta disciplina, na condição de aluno regular de doutorado da Faculdade de Engenharia Mecânica (FEM) da Universidade Estadual de Campinas (UNICAMP).
+
+% -----------------------------------------------------------------------------
+% ANTES DE ENTREGAR (aula11-projeto/modelo-artigo.md):
+%  [ ] Nenhum texto vermelho (\preencher) no PDF.
+%  [ ] Cada figura e tabela citada no texto, com legenda que se entende sozinha.
+%  [ ] Todo número com unidade do SI, vírgula decimal e os algarismos que a medida sustenta.
+%  [ ] Toda afirmação com fonte ou medida.
+%  [ ] Siglas definidas no primeiro uso; modelo, sombra e gêmeo usados como nas normas.
+%  [ ] A Seção VI responde às perguntas da Seção I; a conclusão não promete mais que os resultados.
+%  [ ] O repositório na tag indicada reproduz as figuras (conferir_repositorio.py).
+% -----------------------------------------------------------------------------
+\end{document}
